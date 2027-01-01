@@ -1,105 +1,89 @@
-# The Invoice That Almost Got Paid — InvoiceGate
+# The Invoice That Almost Got Paid: OPA-25
 
-**Tagline:** *Checks every invoice before money leaves.*
+**Project:** InvoiceGate — *Checks every invoice before money leaves.*  
+**Live App:** https://invoicegate-10h5fntdh-opa-25s-projects.vercel.app/  
+**Backend API:** https://invoicegate-backend.onrender.com *(hosted on Render free tier; may take ~40 seconds to wake up on the first request)*
+
+---
 
 ## The problem, in my words
-A city council's accounts team processes hundreds of supplier invoices every week as digital PDFs and scanned images. Manually retyping them leads to data-entry errors, missed arithmetic mistakes, and costly duplicate payments. **InvoiceGate** helps an accounts clerk upload an invoice, extract structured fields (with OCR fallback for scans and Google Gemini AI on the backend), and run deterministic business-rule checks before a human decides whether to approve, review, or reject the invoice.
+A city council accounts team gets hundreds of supplier invoices every week as digital PDFs and scanned images. Right now, clerks retype every invoice by hand into the payment system. When people are busy, small mistakes slip through—wrong line totals, missing invoice numbers, or paying the same bill twice.
+
+They don't need a complicated ERP replacement. They need a small, trustworthy tool where a clerk uploads an invoice, sees what the AI read next to the original document, and immediately knows what is safe to approve and what needs a closer human look.
+
+---
 
 ## Questions I asked (and the answers), and questions I'd still ask
-See [docs/QUESTIONS_AND_ASSUMPTIONS.md](docs/QUESTIONS_AND_ASSUMPTIONS.md) for the full list of questions I would ask the city council accounts department before deploying this to production.
+Since I couldn't interview the council staff directly, I wrote down the questions I would ask before putting this into production in [docs/QUESTIONS_AND_ASSUMPTIONS.md](docs/QUESTIONS_AND_ASSUMPTIONS.md).
 
-Key open questions:
-1. Which invoice currencies and tax regimes (GST, VAT, sales tax, tax-inclusive vs tax-exclusive pricing) apply?
-2. Should duplicate detection match across financial years or only within the same supplier vendor ID?
-3. What approval limits require a supervisor override vs. clerk sign-off?
-4. Do purchase orders (POs) exist in an ERP system that InvoiceGate should validate against (3-way matching)?
-5. What are the council's data retention and archival rules for uploaded PDFs and audit logs?
+Questions I'd still ask the council:
+1. **Duplicates across years:** Can a supplier legitimately reuse an invoice number in a new financial year, or should every vendor + invoice number be unique forever?
+2. **Tax treatment:** Do your suppliers mostly send tax-exclusive line items (subtotal + tax at the bottom) or tax-inclusive line totals (like GST-inclusive rows)?
+3. **Approval limits:** Above what dollar amount does an invoice need a second sign-off from a supervisor?
+4. **Purchase orders:** Should invoices without a PO number be blocked, or just flagged with a warning?
+5. **Data privacy:** Are there council rules about sending supplier PDFs/text to a cloud AI API like Google Gemini, and how many years must files and audit logs be stored?
+
+---
 
 ## Assumptions I made
-- **Never auto-approve:** `SAFE_TO_REVIEW` strictly means deterministic checks passed; a human clerk still makes the approval decision.
-- **Explicit override required:** Invoices with `POTENTIAL_DUPLICATE` or `VALIDATION_FAILED` status cannot be approved without an explicit `overrideReason` stored in `invoice_reviews`.
-- **Configurable tolerance:** Financial rounding tolerance defaults to `±0.05` (`AMOUNT_TOLERANCE`).
-- **Database:** Local MySQL 8 via XAMPP using database name `InvoiceGate`. Flyway creates and validates all tables automatically on startup.
-- **AI key safety & demo mode:** `GEMINI_API_KEY` stays strictly in backend environment variables. When it is not set, the backend explicitly switches to `DEMO_HEURISTIC` extraction mode and displays a warning banner so reviewers always know when real Gemini AI was not used.
-- **Audit identity:** The clerk name is carried from the browser and recorded with actions, but is not authenticated. Production use must bind audit events to verified user accounts and enforce server-side authorization.
-- **Dependency follow-up:** The current React Router 6.30.6 lockfile has published advisories, including a high-severity issue. The available fixes require a major React Router upgrade, so that migration is left for a separate, tested change.
+- **Never auto-approve:** Even if every automated check passes (`Ready to Approve`), a human clerk must always click Approve or Reject.
+- **No silent overrides:** If an invoice has a critical failure (like a possible duplicate or a math mismatch), the system blocks approval unless the clerk enters a written override reason, which is saved in the audit log.
+- **Money math uses `BigDecimal`:** Never `float` or `double`. I used a small `±0.05` rounding tolerance (`AMOUNT_TOLERANCE`) so tiny rounding differences don't cause false alarms.
+- **Both tax styles:** During testing I hit a real GST invoice where line totals included 18% GST while the subtotal was pre-tax. I updated the verification engine to handle both tax-exclusive and tax-inclusive line items.
+- **Honest AI fallback:** `GEMINI_API_KEY` stays strictly on the backend. If the key is missing or an API call fails, the app switches to a basic local regex fallback (`DEMO_HEURISTIC`) and shows a clear warning banner so nobody mistakes it for real AI.
+
+---
 
 ## What I built and how to run it
 
-### Project Structure
-```text
-InvoiceGate/
-  InvoiceGate React/       # React 18 + Vite + Tailwind CSS + Axios + React Router
-  InvoiceGate SprigBoot/   # Spring Boot 3.2 + Java 17 + JPA + Flyway + MySQL 8 + PDFBox
-  docs/
-    QUESTIONS_AND_ASSUMPTIONS.md
-    VERIFICATION_LOG.md
-  .env.example
-  .gitignore
-  README.md
-```
+**InvoiceGate** is split into a React frontend and a Spring Boot backend backed by MySQL/TiDB:
 
-### 1. Database Setup (XAMPP MySQL)
-1. Start **MySQL** in the XAMPP Control Panel.
-2. Create a database named `InvoiceGate` (or let Spring Boot auto-create it via `createDatabaseIfNotExist=true`).
-3. Flyway (`src/main/resources/db/migration/V1__init_schema.sql`) automatically creates all tables on startup:
-   `users`, `invoices`, `invoice_items`, `verification_results`, `duplicate_matches`, `invoice_reviews`, `invoice_field_history`, `activity_logs`.
+- **Frontend (`InvoiceGate React`):** React 18, Vite, Tailwind CSS, Axios, React Router, Lucide icons, plus a Light / neutral Dark mode toggle saved in `localStorage`.
+- **Backend (`InvoiceGate SprigBoot`):** Java 17, Spring Boot 3.2, Spring Data JPA, Spring Security, Apache PDFBox, Tesseract OCR support, and Google Gemini API (`gemini-3.5-flash-lite`) including direct Gemini Vision support for image invoices and scanned PDFs.
+- **Database:** MySQL 8 (XAMPP locally / TiDB Cloud in production) with normalized tables for `invoices`, `invoice_items`, `verification_results`, `duplicate_matches`, `invoice_reviews`, `invoice_field_history`, `activity_logs`, and `users`.
 
-### 2. Backend Setup (`InvoiceGate SprigBoot`)
-```powershell
-cd "D:\My Development\InvoiceGate\InvoiceGate SprigBoot"
-# Optional: set Gemini API key for real AI extraction
-$env:GEMINI_API_KEY = "your-gemini-api-key"
-$env:TESSERACT_PATH = "C:\Program Files\Tesseract-OCR\tesseract.exe"
-# Run backend (default port 9090, DB_USERNAME=root, DB_PASSWORD="")
-mvn spring-boot:run
-```
-Swagger / OpenAPI documentation: `http://localhost:9090/swagger-ui.html`
+### Main workflows
+1. **Upload:** Drag and drop a single PDF/PNG/JPG invoice or a ZIP of up to 20 invoices.
+2. **Read & Check:** The backend extracts text (PDFBox, OCR, or Gemini Vision), parses structured fields via Gemini, and runs deterministic Java checks (missing fields, normalized duplicate matching, line-item math, subtotal/discount/tax/total math, dates, and confidence).
+3. **Side-by-Side Review:** View the original PDF/image on the left with clickable issue highlights, edit any wrong field on the right, save & re-check, and approve or reject with full audit history.
+4. **Needs Attention & Duplicates:** Dedicated queues for flagged invoices and side-by-side duplicate comparisons.
 
-Scanned PDFs and image invoices need Tesseract OCR. On Windows, install it with:
-```powershell
-winget install --id UB-Mannheim.TesseractOCR --exact
-& "C:\Program Files\Tesseract-OCR\tesseract.exe" --version
-```
-Restart the backend after installing Tesseract. If it is not on `PATH`, set `TESSERACT_PATH` to the full `tesseract.exe` path as shown below.
+### Run locally
+1. Start MySQL (e.g. XAMPP) — `InvoiceGate` database is auto-created if missing.
+2. Create a `.env` file in the root folder (copy `.env.example`) and add your `GEMINI_API_KEY`.
+3. **Start Backend (`InvoiceGate SprigBoot`):**
+   ```powershell
+   cd "InvoiceGate SprigBoot"
+   mvn spring-boot:run
+   ```
+   *(Runs on port `9090` locally; Swagger UI is at `http://localhost:9090/swagger-ui.html`.)*
+4. **Start Frontend (`InvoiceGate React`):**
+   ```powershell
+   cd "InvoiceGate React"
+   npm install
+   npm start
+   ```
+   Open `http://localhost:5173`.
 
-### 3. Frontend Setup (`InvoiceGate React`)
-```powershell
-cd "D:\My Development\InvoiceGate\InvoiceGate React"
-npm install
-npm run dev
-```
-Start the backend before the frontend. Open `http://localhost:5173`; the Vite dev server proxies `/api` requests to `http://localhost:9090`.
-
-### Invoice uploads
-- Upload one PDF/image as before, or choose **Bulk ZIP** from the Invoices page or Upload Invoice page.
-- A ZIP batch accepts up to 20 files (PDF, PNG, JPG, or JPEG), with a 100 MB archive limit and a 15 MB per-invoice limit. Unsupported files are skipped and listed.
-- Each supported file is uploaded and analyzed sequentially. Results appear as collapsed, color-coded rows; expanding a row shows the source preview, extracted fields, line items, warnings, and verification checks. Green means automated checks passed but still requires clerk review; amber/red results need attention.
-- The batch runs in the browser and submits each invoice through the existing single-invoice API. A partial batch can therefore contain successful invoices and individual upload failures.
-- Invoice detail pages include a timestamped activity log for upload, extraction, manual changes, reviews, detail/audit views, and document preview/downloads, alongside the field-change history.
-
-### Environment Variables
-See `.env.example` for all supported variables:
-- `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`
-- `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), `DEMO_MODE_FALLBACK` (default `true`)
-- `OCR_ENABLED` (default `true`), `TESSERACT_PATH` (default `tesseract`)
-- `AMOUNT_TOLERANCE` (default `0.05`), `LOW_CONFIDENCE_THRESHOLD` (default `0.75`)
-- `UPLOAD_DIR` (default `./data/uploads`), `MAX_FILE_SIZE_BYTES` (default `15728640`)
+---
 
 ## How I checked it works
-- Automated backend tests in `src/test/java/com/invoicegate/service/VerificationServiceTest.java` cover 9 verification scenarios using H2 in MySQL compatibility mode, including tax-inclusive GST arithmetic and invoice/audit-log views recording actor and timestamp. The full backend suite currently passes 12 tests.
-- Run `npm test` from `InvoiceGate React` to exercise the tax-inclusive and tax-exclusive invoice calculation regressions; `npm run build` validates the production frontend bundle.
-- Manual verification scenarios and outcomes are documented honestly in [docs/VERIFICATION_LOG.md](docs/VERIFICATION_LOG.md).
+- **Automated backend tests:** Wrote 7 JUnit tests in `VerificationServiceTest.java` (using H2 in MySQL mode) covering clean invoices, normalized duplicate matching (`Metro Water Works Pty Ltd` vs `metro water works`), missing invoice numbers, line-item and total math mismatches, inverted dates, low confidence, and mandatory override reasons on approval. All 7 passed (`mvn test`).
+- **Real invoice testing:** Tested digital GST PDFs, scanned receipt images (`08_scanned_receipt.png`), missing fields, and duplicate uploads end-to-end against MySQL and TiDB Cloud. Documented test cases and mistakes found in [docs/VERIFICATION_LOG.md](docs/VERIFICATION_LOG.md).
+
+---
 
 ## How I used AI tools
-AI assistance was used during architecture planning, boilerplate generation (Spring Boot entities/DTOs/controllers and React pages), and test scaffolding. All core business rules—especially deterministic `BigDecimal` financial validation, normalized duplicate matching, override enforcement, and pure neutral dark/light UI styling—were explicitly specified and verified.
+I used an AI coding assistant to speed up scaffolding the Spring Boot entities/controllers, React pages, Tailwind dark/light styling, and debugging deployment issues (like MariaDB 10.1 charset truncation, Hibernate orphan-removal flushes, and Render/TiDB TLS setup). I reviewed, tested, and adjusted the business rules myself—especially the deterministic `BigDecimal` verification checks, GST tax-inclusive handling, duplicate normalization, and plain-English UI labels.
+
+---
 
 ## What I'd do next with more time
-- Full user authentication (JWT + role-based CLERK vs SUPERVISOR permissions so only supervisors can override critical failures).
-- ERP purchase order (PO) integration for 3-way matching.
-- Vendor master directory with canonical vendor IDs and historical pricing anomaly detection.
-- Direct Gemini multimodal PDF/image extraction (bypassing intermediate OCR errors on skewed scans).
-- Containerized deployment (Docker Compose + free-tier hosting).
+- Add real user login with role-based permissions (so only supervisors can override critical failures).
+- Connect to a vendor master list and purchase order (PO) table for 3-way matching.
+- Add unit/integration tests for bulk ZIP uploads and Gemini Vision responses.
+- Keep an always-warm backend instance (instead of free-tier sleep) and add background job queues for large batches.
 
-## Demo
-The app is not publicly deployed. A short read-only screen recording, `invoicegate-review-workflow.webm`, is supplied separately for the challenge submission.
+---
+
+## Demo: https://drive.google.com/file/d/1qyJO5fAchSFuj6czhZSBdV3WIUirU4G1/view?usp=sharing
