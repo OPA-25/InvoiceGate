@@ -28,7 +28,9 @@ export function extractErrorMessage(err, fallback = 'Something went wrong. Pleas
   if (!err) return fallback;
   if (err.response?.data?.message) return err.response.data.message;
   if (err.code === 'ERR_NETWORK' || err.message?.includes('Network Error')) {
-    return 'Cannot reach the InvoiceGate backend API. Make sure Spring Boot is running on port 9090.';
+    return import.meta.env.VITE_API_BASE_URL
+      ? `Cannot reach the InvoiceGate backend API (${import.meta.env.VITE_API_BASE_URL}). If hosted on Render Free Tier, wait 30–50 seconds for it to wake up and try again.`
+      : 'Cannot reach the InvoiceGate backend API. Make sure Spring Boot is running on port 9090.';
   }
   return err.message || fallback;
 }
