@@ -2,7 +2,7 @@
 
 Project: InvoiceGate — Checks every invoice before money leaves.
 Live App: https://invoicegate-10h5fntdh-opa-25s-projects.vercel.app/
-Backend API: https://invoicegate-backend.onrender.com (hosted on Render free tier; may take about 40 seconds to wake up on the first request)
+
 
 ## The problem, in my words
 A city council accounts team receives hundreds of supplier invoices every week as digital PDFs and scanned images. Right now, staff retype every invoice by hand into the payment system. When people are busy, small mistakes slip through such as wrong line totals, missing invoice numbers, or paying the same bill twice.
@@ -10,7 +10,7 @@ A city council accounts team receives hundreds of supplier invoices every week a
 They do not need a complicated ERP replacement. They need a small, trustworthy tool where a clerk uploads an invoice, sees what the AI read next to the original document, and immediately knows what is safe to approve and what needs a closer human look.
 
 ## Questions I asked (and the answers), and questions I'd still ask
-Since I could not interview the council staff directly, I wrote down the questions I would ask before putting this into production in docs/QUESTIONS_AND_ASSUMPTIONS.md.
+Since I could not interview the council staff directly, I wrote down the questions I would ask before putting this into production in 
 
 Questions I would still ask the council:
 1. Duplicates across years: Can a supplier legitimately reuse an invoice number in a new financial year, or should every vendor and invoice number combination be unique forever?
@@ -22,12 +22,12 @@ Questions I would still ask the council:
 ## Assumptions I made
 - Never auto-approve: Even if every automated check passes (Ready to Approve), a human clerk must always click Approve or Reject.
 - No silent overrides: If an invoice has a critical failure (like a possible duplicate or a math mismatch), the system blocks approval unless the clerk enters a written override reason, which is saved in the audit log.
-- Money math uses BigDecimal: Never float or double. I used a small 0.05 rounding tolerance (AMOUNT_TOLERANCE) so tiny rounding differences do not cause false alarms.
+- Money math uses BigDecimal: Never float or double. I used a small 0.05 rounding tolerance so tiny rounding differences do not cause false alarms.
 - Both tax styles: During testing I hit a real GST invoice where line totals included 18% GST while the subtotal was pre-tax. I updated the verification engine to handle both tax-exclusive and tax-inclusive line items.
-- Honest AI fallback: GEMINI_API_KEY stays strictly on the backend. If the key is missing or an API call fails, the app switches to a basic local regex fallback (DEMO_HEURISTIC) and shows a clear warning banner so nobody mistakes it for real AI.
+- Honest AI fallback: GEMINI_API_KEY stays strictly on the backend. If the key is missing or an API call fails, the app switches to a basic local regex fallback  and shows a clear warning banner so nobody mistakes it for real AI.
 
 ## What I built and how to run it
-InvoiceGate is split into a React frontend and a Spring Boot backend backed by MySQL / TiDB:
+InvoiceGate is split into a React frontend and a Spring Boot backend backed by MySQL:
 
 - Frontend (InvoiceGate React): React 18, Vite, Tailwind CSS, Axios, React Router, Lucide icons, plus a Light and neutral Dark mode toggle saved in localStorage.
 - Backend (InvoiceGate SprigBoot): Java 17, Spring Boot 3.2, Spring Data JPA, Spring Security, Apache PDFBox, Tesseract OCR support, and Google Gemini API (gemini-3.5-flash-lite) including direct Gemini Vision support for image invoices and scanned PDFs.
