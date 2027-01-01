@@ -5,11 +5,11 @@ import com.invoicegate.dto.SystemStatusDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 @RestController
-@RequestMapping("/api/system")
 @Tag(name = "System", description = "Safe non-secret runtime configuration status")
 public class SystemController {
 
@@ -19,7 +19,18 @@ public class SystemController {
         this.properties = properties;
     }
 
-    @GetMapping("/status")
+    @GetMapping("/")
+    @Operation(summary = "Root health check")
+    public Map<String, String> root() {
+        return Map.of(
+                "app", properties.getName(),
+                "tagline", properties.getTagline(),
+                "status", "UP",
+                "docs", "/swagger-ui.html"
+        );
+    }
+
+    @GetMapping("/api/system/status")
     @Operation(summary = "Get safe configuration status for Settings page (never returns secrets)")
     public SystemStatusDto status() {
         return new SystemStatusDto(
