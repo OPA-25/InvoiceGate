@@ -1,4 +1,4 @@
-# The Invoice That Almost Got Paid: OPA-25
+# The Invoice That Almost Got Paid: Om Prakash Agrawal
 
 Project: InvoiceGate — Checks every invoice before money leaves.
 Live App: https://invoicegate-10h5fntdh-opa-25s-projects.vercel.app/
