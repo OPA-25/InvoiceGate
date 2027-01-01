@@ -1,0 +1,51 @@
+package com.invoicegate.dto;
+
+import com.invoicegate.entity.enums.ApprovalStatus;
+import com.invoicegate.entity.enums.ExtractionStatus;
+import com.invoicegate.entity.enums.VerificationStatus;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+public record InvoiceDetailDto(
+        Long id,
+        String vendorName,
+        String vendorAddress,
+        String vendorEmail,
+        String vendorPhone,
+        String taxRegistrationNumber,
+        String invoiceNumber,
+        LocalDate invoiceDate,
+        LocalDate dueDate,
+        String purchaseOrderNumber,
+        String currency,
+        BigDecimal subtotal,
+        BigDecimal discount,
+        BigDecimal taxAmount,
+        BigDecimal totalAmount,
+        BigDecimal amountDue,
+        String originalFileName,
+        String contentType,
+        Long fileSize,
+        String fileUrl,
+        String rawExtractedText,
+        String extractionMode,
+        BigDecimal extractionConfidence,
+        List<String> extractionWarnings,
+        List<String> missingFields,
+        Map<String, BigDecimal> fieldConfidence,
+        ExtractionStatus extractionStatus,
+        VerificationStatus verificationStatus,
+        ApprovalStatus approvalStatus,
+        String uploadedBy,
+        Instant createdAt,
+        Instant updatedAt,
+        List<InvoiceItemDto> items,
+        List<VerificationResultDto> verificationResults,
+        List<DuplicateMatchDto> duplicateMatches,
+        List<InvoiceReviewDto> reviews,
+        List<FieldHistoryDto> fieldHistory,
+        List<ActivityLogDto> activityLogs
+) {}

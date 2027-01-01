@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-[#F7F7F5] text-[#171717] dark:bg-[#121212] dark:text-[#EAEAEA] transition-colors duration-150;
+  }
+
+  /* Subtle scrollbars matching neutral theme */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-[#D4D4CE] dark:bg-[#3A3A3A] rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-[#B8B8B0] dark:bg-[#4A4A4A];
+  }
+}
+
+@layer components {
+  .ig-card {
+    @apply bg-white dark:bg-[#1E1E1E] border border-[#E5E5E0] dark:border-[#333333] rounded-md;
+  }
+
+  .ig-input {
+    @apply w-full px-3 py-2 text-sm rounded-md border border-[#E5E5E0] dark:border-[#333333] bg-white dark:bg-[#181818] text-[#171717] dark:text-[#EAEAEA] placeholder:text-[#8A8A86] dark:placeholder:text-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#1F6F4A] dark:focus:ring-[#3D9970] focus:border-[#1F6F4A] dark:focus:border-[#3D9970];
+  }
+
+  .ig-label {
+    @apply block text-xs font-medium text-[#525252] dark:text-[#A1A1AA] mb-1;
+  }
+
+  .ig-btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-md bg-[#1F6F4A] hover:bg-[#195B3C] dark:bg-[#2F7D57] dark:hover:bg-[#378D63] text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+  }
+
+  .ig-btn-secondary {
+    @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-md border border-[#E5E5E0] dark:border-[#333333] bg-white dark:bg-[#252525] text-[#171717] dark:text-[#EAEAEA] hover:bg-[#F2F2EE] dark:hover:bg-[#2E2E2E] disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+  }
+
+  .ig-btn-danger {
+    @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-md bg-[#B42318] hover:bg-[#912018] dark:bg-[#9E2A22] dark:hover:bg-[#B4332A] text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+  }
+}
